@@ -38,11 +38,11 @@ public sealed class ChatService
     public void RegisterHarmonyPatches(Harmony harmony)
     {
         var target = AccessTools.Method(typeof(ChatBox), nameof(ChatBox.textBoxEnter));
-        var postfix = AccessTools.Method(typeof(ChatService), nameof(OnTextBoxEnterPostfix));
-        harmony.Patch(target, postfix: new HarmonyMethod(postfix));
+        var prefix = AccessTools.Method(typeof(ChatService), nameof(OnTextBoxEnterPrefix));
+        harmony.Patch(target, prefix: new HarmonyMethod(prefix));
     }
 
-    private static void OnTextBoxEnterPostfix(TextBox sender)
+    private static void OnTextBoxEnterPrefix(TextBox sender)
     {
         _instance?.HandleSubmittedText(sender.Text);
     }
@@ -94,14 +94,8 @@ public sealed class ChatService
 
         while (_pendingMessages.TryDequeue(out var message))
         {
-            if (_config.BroadcastInMultiplayer && Context.IsMultiplayer)
-            {
-                Game1.chatBox.textBoxEnter(message);
-            }
-            else
-            {
-                Game1.chatBox.addMessage(message, Color.LightCyan);
-            }
+            // TODO: Add multiplayer broadcast via Multiplayer.sendChatMessage once verified against Stardew 1.6 DLLs.
+            Game1.chatBox.addMessage(message, Color.LightCyan);
         }
     }
 

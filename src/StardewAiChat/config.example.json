@@ -1,0 +1,10 @@
+{
+  "ApiBaseUrl": "https://api.openai.com/v1",
+  "ApiKey": "YOUR_API_KEY_HERE",
+  "Model": "gpt-4o-mini",
+  "TriggerPrefix": "!ai",
+  "IncludeGameContext": true,
+  "BroadcastInMultiplayer": false,
+  "CooldownSeconds": 3,
+  "MaxLineLength": 60
+}
