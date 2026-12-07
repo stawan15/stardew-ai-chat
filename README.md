@@ -20,6 +20,42 @@ Ask questions about the game directly inside the in-game chat box (e.g., `!ai wh
 
 ---
 
+## Architecture Flow
+
+```mermaid
+flowchart TD
+    A["Player types '!ai question' in ChatBox"] --> B["Harmony Prefix: ChatBox.textBoxEnter"]
+    B --> C{"Matches TriggerPrefix & Cooldown OK?"}
+    C -- No --> D["Ignore or show cooldown notice"]
+    C -- Yes --> E["GameContextService: Read Season, Day, Weather, Location"]
+    E --> F["Enqueue '[AI] Thinking...'"]
+    F --> G["Background Task: AiClientService.AskAsync"]
+    G --> H["HTTP POST /v1/chat/completions (OpenCode / OpenAI / Ollama)"]
+    H --> I["ChatTextHelper.WrapText"]
+    I --> J["ConcurrentQueue"]
+    J --> K["SMAPI UpdateTicked (Main Thread)"]
+    K --> L["Game1.chatBox.addMessage"]
+```
+
+```mermaid
+sequenceDiagram
+    participant Player
+    participant GameThread as "Game Thread (SMAPI / Harmony)"
+    participant Worker as "Background Task (HttpClient)"
+    participant LLM as "LLM API (OpenCode / OpenAI / Ollama)"
+
+    Player->>GameThread: Types "!ai what gifts does Abigail love?"
+    GameThread->>GameThread: Check prefix, cooldown & read live game state
+    GameThread-->>Player: "[AI] Thinking..."
+    GameThread->>Worker: Task.Run(AskAsync)
+    Worker->>LLM: POST /chat/completions (system prompt + context + question)
+    LLM-->>Worker: JSON response
+    Worker->>GameThread: Enqueue wrapped lines into ConcurrentQueue
+    GameThread-->>Player: Flush lines to ChatBox on UpdateTicked
+```
+
+---
+
 ## Requirements
 
 ### For Players / Testing in Game
