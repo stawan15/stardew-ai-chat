@@ -88,7 +88,7 @@ public sealed class AiClientService
                 return "No response from AI.";
 
             var answer = content.Trim();
-            _history.AddTurn(userQuestion, answer);
+            _history.AddTurn(userQuestion, answer, _config.MaxHistoryTurns);
 
             if (_config.CacheTtlSeconds > 0)
                 _cache.Set(cacheKey, answer, TimeSpan.FromSeconds(_config.CacheTtlSeconds));

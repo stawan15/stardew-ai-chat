@@ -28,6 +28,25 @@ public class ChatTextHelperTests
     }
 
     [Fact]
+    public void WrapText_SplitsLongUnspacedTextSuchAsThai()
+    {
+        var thaiText = "อะบิเกลชอบแร่อเมทิสต์ฟักทองและช็อกโกแลตเค้กมากที่สุดในเกมสตา์ดิวแวลลีย์";
+        var lines = ChatTextHelper.WrapText(thaiText, 20);
+
+        Assert.True(lines.Count > 1);
+        Assert.All(lines, line => Assert.True(line.Length <= 20));
+    }
+
+    [Fact]
+    public void WrapText_SplitsExplicitNewlines()
+    {
+        var text = "Line one\nLine two";
+        var lines = ChatTextHelper.WrapText(text, 50);
+
+        Assert.Equal(new[] { "Line one", "Line two" }, lines);
+    }
+
+    [Fact]
     public void WrapText_ReturnsEmptyForWhitespace()
     {
         var lines = ChatTextHelper.WrapText("   ", 50);

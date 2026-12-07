@@ -23,17 +23,21 @@ public sealed class ConversationHistory
         }
     }
 
-    public void AddTurn(string userMessage, string assistantMessage)
+    public void AddTurn(string userMessage, string assistantMessage, int? maxTurnsOverride = null)
     {
-        if (_maxTurns == 0)
+        var effectiveMaxTurns = Math.Max(0, maxTurnsOverride ?? _maxTurns);
+        if (effectiveMaxTurns == 0)
+        {
+            Clear();
             return;
+        }
 
         lock (_lock)
         {
             _messages.Add(new ChatMessage("user", userMessage));
             _messages.Add(new ChatMessage("assistant", assistantMessage));
 
-            var maxMessages = _maxTurns * 2;
+            var maxMessages = effectiveMaxTurns * 2;
             while (_messages.Count > maxMessages)
             {
                 _messages.RemoveAt(0);

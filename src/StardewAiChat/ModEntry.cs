@@ -38,7 +38,7 @@ public sealed class ModEntry : Mod
 
         configMenu.Register(
             mod: ModManifest,
-            reset: () => _config = new ModConfig(),
+            reset: () => _config.ResetToDefaults(),
             save: () => Helper.WriteConfig(_config)
         );
 

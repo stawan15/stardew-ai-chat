@@ -34,4 +34,20 @@ public sealed class ModConfig
 
     /// <summary>Cache duration in seconds for identical questions (0 = disabled).</summary>
     public int CacheTtlSeconds { get; set; } = 300;
+
+    /// <summary>Resets all properties in place so existing service references stay synchronized.</summary>
+    public void ResetToDefaults()
+    {
+        var defaults = new ModConfig();
+        ApiBaseUrl = defaults.ApiBaseUrl;
+        ApiKey = defaults.ApiKey;
+        Model = defaults.Model;
+        TriggerPrefix = defaults.TriggerPrefix;
+        IncludeGameContext = defaults.IncludeGameContext;
+        BroadcastInMultiplayer = defaults.BroadcastInMultiplayer;
+        CooldownSeconds = defaults.CooldownSeconds;
+        MaxLineLength = defaults.MaxLineLength;
+        MaxHistoryTurns = defaults.MaxHistoryTurns;
+        CacheTtlSeconds = defaults.CacheTtlSeconds;
+    }
 }
