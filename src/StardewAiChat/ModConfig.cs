@@ -28,4 +28,10 @@ public sealed class ModConfig
 
     /// <summary>Maximum characters per line when wrapping chat output.</summary>
     public int MaxLineLength { get; set; } = 60;
+
+    /// <summary>Number of previous Q&A turns remembered for follow-up questions.</summary>
+    public int MaxHistoryTurns { get; set; } = 5;
+
+    /// <summary>Cache duration in seconds for identical questions (0 = disabled).</summary>
+    public int CacheTtlSeconds { get; set; } = 300;
 }

@@ -23,6 +23,19 @@ public static class ChatTextHelper
     }
 
     /// <summary>
+    /// Returns true if the extracted question is a command to clear conversation history and cache.
+    /// </summary>
+    public static bool IsClearCommand(string? question)
+    {
+        if (string.IsNullOrWhiteSpace(question))
+            return false;
+
+        var trimmed = question.Trim();
+        return trimmed.Equals("clear", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("reset", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// Wraps text into lines not exceeding <paramref name="maxLineLength"/> characters.
     /// </summary>
     public static IReadOnlyList<string> WrapText(string text, int maxLineLength)

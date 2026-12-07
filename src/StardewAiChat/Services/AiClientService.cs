@@ -7,7 +7,8 @@ using StardewModdingAPI;
 namespace StardewAiChat.Services;
 
 /// <summary>
-/// Async HTTP client for OpenAI-compatible and OpenCode chat completion APIs.
+/// Async HTTP client for OpenAI-compatible and OpenCode chat completion APIs,
+/// with multi-turn conversation history and in-memory TTL response caching.
 /// </summary>
 public sealed class AiClientService
 {
@@ -18,31 +19,41 @@ public sealed class AiClientService
 
     private readonly ModConfig _config;
     private readonly IMonitor _monitor;
+    private readonly ITranslationHelper _translation;
+    private readonly ConversationHistory _history;
+    private readonly ResponseCache _cache;
 
-    public AiClientService(ModConfig config, IMonitor monitor)
+    public AiClientService(ModConfig config, IMonitor monitor, ITranslationHelper translation)
     {
         _config = config;
         _monitor = monitor;
+        _translation = translation;
+        _history = new ConversationHistory(config.MaxHistoryTurns);
+        _cache = new ResponseCache();
+    }
+
+    public void ClearMemory()
+    {
+        _history.Clear();
+        _cache.Clear();
     }
 
     public async Task<string> AskAsync(string userQuestion, string? gameContext)
     {
         if (string.IsNullOrWhiteSpace(_config.ApiKey))
-        {
-            return "API key is not configured. Please set ApiKey in config.json.";
-        }
+            return _translation.Get("chat.missing-api-key");
 
-        var systemPrompt = ChatTextHelper.BuildSystemPrompt(gameContext);
+        var cacheKey = ResponseCache.BuildKey(userQuestion, gameContext);
+        if (_config.CacheTtlSeconds > 0 && _cache.TryGet(cacheKey, out var cachedAnswer))
+            return cachedAnswer;
+
+        var messages = BuildMessagesPayload(userQuestion, gameContext);
         var endpoint = $"{_config.ApiBaseUrl.TrimEnd('/')}/chat/completions";
 
         var payload = new
         {
             model = _config.Model,
-            messages = new object[]
-            {
-                new { role = "system", content = systemPrompt },
-                new { role = "user", content = userQuestion }
-            },
+            messages,
             max_tokens = 250,
             temperature = 0.4
         };
@@ -73,14 +84,37 @@ public sealed class AiClientService
                 .GetProperty("content")
                 .GetString();
 
-            return string.IsNullOrWhiteSpace(content)
-                ? "No response from AI."
-                : content.Trim();
+            if (string.IsNullOrWhiteSpace(content))
+                return "No response from AI.";
+
+            var answer = content.Trim();
+            _history.AddTurn(userQuestion, answer);
+
+            if (_config.CacheTtlSeconds > 0)
+                _cache.Set(cacheKey, answer, TimeSpan.FromSeconds(_config.CacheTtlSeconds));
+
+            return answer;
         }
         catch (Exception ex)
         {
             _monitor.Log($"AI request exception: {ex.Message}", LogLevel.Error);
-            return "Error contacting AI service.";
+            return _translation.Get("chat.error");
         }
+    }
+
+    private object[] BuildMessagesPayload(string userQuestion, string? gameContext)
+    {
+        var messages = new List<object>
+        {
+            new { role = "system", content = ChatTextHelper.BuildSystemPrompt(gameContext) }
+        };
+
+        foreach (var turn in _history.GetSnapshot())
+        {
+            messages.Add(new { role = turn.Role, content = turn.Content });
+        }
+
+        messages.Add(new { role = "user", content = userQuestion });
+        return messages.ToArray();
     }
 }

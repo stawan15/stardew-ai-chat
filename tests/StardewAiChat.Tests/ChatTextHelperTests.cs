@@ -47,4 +47,14 @@ public class ChatTextHelperTests
         var prompt = ChatTextHelper.BuildSystemPrompt(null);
         Assert.DoesNotContain("Current game state:", prompt);
     }
+
+    [Theory]
+    [InlineData("clear", true)]
+    [InlineData("  RESET ", true)]
+    [InlineData("clear history", false)]
+    [InlineData("", false)]
+    public void IsClearCommand_DetectsClearAndReset(string input, bool expected)
+    {
+        Assert.Equal(expected, ChatTextHelper.IsClearCommand(input));
+    }
 }

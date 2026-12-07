@@ -18,7 +18,7 @@ public sealed class ChatService
     private readonly ModConfig _config;
     private readonly AiClientService _aiClient;
     private readonly GameContextService _gameContext;
-    private readonly IMonitor _monitor;
+    private readonly ITranslationHelper _translation;
     private readonly ConcurrentQueue<string> _pendingMessages = new();
 
     private DateTime _lastRequestUtc = DateTime.MinValue;
@@ -27,12 +27,12 @@ public sealed class ChatService
         ModConfig config,
         AiClientService aiClient,
         GameContextService gameContext,
-        IMonitor monitor)
+        ITranslationHelper translation)
     {
         _config = config;
         _aiClient = aiClient;
         _gameContext = gameContext;
-        _monitor = monitor;
+        _translation = translation;
         _instance = this;
     }
 
@@ -54,15 +54,22 @@ public sealed class ChatService
         if (question is null)
             return;
 
+        if (ChatTextHelper.IsClearCommand(question))
+        {
+            _aiClient.ClearMemory();
+            _pendingMessages.Enqueue(_translation.Get("chat.cleared"));
+            return;
+        }
+
         var now = DateTime.UtcNow;
         if ((now - _lastRequestUtc).TotalSeconds < _config.CooldownSeconds)
         {
-            _pendingMessages.Enqueue("[AI] Please wait a moment before asking again.");
+            _pendingMessages.Enqueue(_translation.Get("chat.cooldown"));
             return;
         }
 
         _lastRequestUtc = now;
-        _pendingMessages.Enqueue("[AI] Thinking...");
+        _pendingMessages.Enqueue(_translation.Get("chat.thinking"));
 
         var contextSummary = _config.IncludeGameContext
             ? _gameContext.GetCurrentContextSummary()

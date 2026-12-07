@@ -6,5 +6,7 @@
   "IncludeGameContext": true,
   "BroadcastInMultiplayer": false,
   "CooldownSeconds": 3,
-  "MaxLineLength": 60
+  "MaxLineLength": 60,
+  "MaxHistoryTurns": 5,
+  "CacheTtlSeconds": 300
 }
