@@ -1,0 +1,21 @@
+# .NET / Visual Studio / Rider
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+
+# SMAPI / ModBuildConfig outputs
+releases/
+*.zip
+
+# Secrets & local mod config (do not commit API keys)
+config.json
+.env
+*.local.json
+
+# OS files
+.DS_Store
+Thumbs.db
