@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using HarmonyLib;
 using Microsoft.Xna.Framework;
+using StardewAiChat.Core;
 using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Menus;
@@ -49,15 +50,8 @@ public sealed class ChatService
 
     private void HandleSubmittedText(string? rawText)
     {
-        if (string.IsNullOrWhiteSpace(rawText))
-            return;
-
-        var prefix = _config.TriggerPrefix.Trim();
-        if (!rawText.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            return;
-
-        var question = rawText[prefix.Length..].Trim();
-        if (string.IsNullOrWhiteSpace(question))
+        var question = ChatTextHelper.ExtractQuestion(rawText, _config.TriggerPrefix);
+        if (question is null)
             return;
 
         var now = DateTime.UtcNow;
@@ -77,7 +71,7 @@ public sealed class ChatService
         _ = Task.Run(async () =>
         {
             var answer = await _aiClient.AskAsync(question, contextSummary);
-            foreach (var line in WrapText(answer, _config.MaxLineLength))
+            foreach (var line in ChatTextHelper.WrapText(answer, _config.MaxLineLength))
             {
                 _pendingMessages.Enqueue($"[AI] {line}");
             }
@@ -97,34 +91,5 @@ public sealed class ChatService
             // TODO: Add multiplayer broadcast via Multiplayer.sendChatMessage once verified against Stardew 1.6 DLLs.
             Game1.chatBox.addMessage(message, Color.LightCyan);
         }
-    }
-
-    private static IEnumerable<string> WrapText(string text, int maxLineLength)
-    {
-        if (maxLineLength <= 0 || text.Length <= maxLineLength)
-        {
-            yield return text;
-            yield break;
-        }
-
-        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var current = "";
-
-        foreach (var word in words)
-        {
-            if (current.Length + word.Length + 1 > maxLineLength)
-            {
-                if (current.Length > 0)
-                    yield return current;
-                current = word;
-            }
-            else
-            {
-                current = current.Length == 0 ? word : $"{current} {word}";
-            }
-        }
-
-        if (current.Length > 0)
-            yield return current;
     }
 }

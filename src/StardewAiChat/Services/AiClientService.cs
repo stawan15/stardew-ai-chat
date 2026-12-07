@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using StardewAiChat.Core;
 using StardewModdingAPI;
 
 namespace StardewAiChat.Services;
@@ -31,7 +32,7 @@ public sealed class AiClientService
             return "API key is not configured. Please set ApiKey in config.json.";
         }
 
-        var systemPrompt = BuildSystemPrompt(gameContext);
+        var systemPrompt = ChatTextHelper.BuildSystemPrompt(gameContext);
         var endpoint = $"{_config.ApiBaseUrl.TrimEnd('/')}/chat/completions";
 
         var payload = new
@@ -81,18 +82,5 @@ public sealed class AiClientService
             _monitor.Log($"AI request exception: {ex.Message}", LogLevel.Error);
             return "Error contacting AI service.";
         }
-    }
-
-    private static string BuildSystemPrompt(string? gameContext)
-    {
-        var basePrompt =
-            "You are a concise Stardew Valley assistant inside the in-game chat box. " +
-            "Answer accurately for Stardew Valley 1.6+. Keep replies under 3 short sentences, " +
-            "plain text only (no markdown, no bullet lists, no bold/headers). " +
-            "Reply in the same language as the user's question.";
-
-        return string.IsNullOrWhiteSpace(gameContext)
-            ? basePrompt
-            : $"{basePrompt}\n\nCurrent game state: {gameContext}";
     }
 }
