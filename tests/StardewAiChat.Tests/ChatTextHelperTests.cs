@@ -76,4 +76,14 @@ public class ChatTextHelperTests
     {
         Assert.Equal(expected, ChatTextHelper.IsClearCommand(input));
     }
+
+    [Theory]
+    [InlineData("about", true)]
+    [InlineData("  CREDITS ", true)]
+    [InlineData("about abigail", false)]
+    [InlineData("", false)]
+    public void IsAboutCommand_DetectsAboutAndCredits(string input, bool expected)
+    {
+        Assert.Equal(expected, ChatTextHelper.IsAboutCommand(input));
+    }
 }

@@ -37,6 +37,19 @@ public static class ChatTextHelper
     }
 
     /// <summary>
+    /// Returns true if the extracted question asks for mod info / developer credits.
+    /// </summary>
+    public static bool IsAboutCommand(string? question)
+    {
+        if (string.IsNullOrWhiteSpace(question))
+            return false;
+
+        var trimmed = question.Trim();
+        return trimmed.Equals("about", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("credits", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// Wraps text into lines not exceeding <paramref name="maxLineLength"/> characters.
     /// </summary>
     public static IReadOnlyList<string> WrapText(string text, int maxLineLength)

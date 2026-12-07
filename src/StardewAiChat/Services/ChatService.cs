@@ -19,6 +19,7 @@ public sealed class ChatService
     private readonly AiClientService _aiClient;
     private readonly GameContextService _gameContext;
     private readonly ITranslationHelper _translation;
+    private readonly IManifest _manifest;
     private readonly ConcurrentQueue<string> _pendingMessages = new();
 
     private DateTime _lastRequestUtc = DateTime.MinValue;
@@ -27,12 +28,14 @@ public sealed class ChatService
         ModConfig config,
         AiClientService aiClient,
         GameContextService gameContext,
-        ITranslationHelper translation)
+        ITranslationHelper translation,
+        IManifest manifest)
     {
         _config = config;
         _aiClient = aiClient;
         _gameContext = gameContext;
         _translation = translation;
+        _manifest = manifest;
         _instance = this;
     }
 
@@ -58,6 +61,12 @@ public sealed class ChatService
         {
             _aiClient.ClearMemory();
             _pendingMessages.Enqueue(_translation.Get("chat.cleared"));
+            return;
+        }
+
+        if (ChatTextHelper.IsAboutCommand(question))
+        {
+            _pendingMessages.Enqueue($"[AI] {_manifest.Name} v{_manifest.Version} by {_manifest.Author}");
             return;
         }
 

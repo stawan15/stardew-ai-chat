@@ -78,8 +78,10 @@ public sealed class AiClientService
             }
 
             using var doc = JsonDocument.Parse(body);
-            var content = doc.RootElement
-                .GetProperty("choices")[0]
+            if (!doc.RootElement.TryGetProperty("choices", out var choices) || choices.GetArrayLength() == 0)
+                return "No response from AI.";
+
+            var content = choices[0]
                 .GetProperty("message")
                 .GetProperty("content")
                 .GetString();

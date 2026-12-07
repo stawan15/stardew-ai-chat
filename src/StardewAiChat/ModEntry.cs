@@ -21,7 +21,9 @@ public sealed class ModEntry : Mod
         _config = helper.ReadConfig<ModConfig>();
         _aiClient = new AiClientService(_config, Monitor, helper.Translation);
         _gameContext = new GameContextService();
-        _chatService = new ChatService(_config, _aiClient, _gameContext, helper.Translation);
+        _chatService = new ChatService(_config, _aiClient, _gameContext, helper.Translation, ModManifest);
+
+        Monitor.Log($"{ModManifest.Name} v{ModManifest.Version} by {ModManifest.Author} initialized.", LogLevel.Info);
 
         var harmony = new Harmony(ModManifest.UniqueID);
         _chatService.RegisterHarmonyPatches(harmony);
@@ -40,6 +42,11 @@ public sealed class ModEntry : Mod
             mod: ModManifest,
             reset: () => _config.ResetToDefaults(),
             save: () => Helper.WriteConfig(_config)
+        );
+
+        configMenu.AddSectionTitle(
+            mod: ModManifest,
+            text: () => $"{ModManifest.Name} v{ModManifest.Version} by {ModManifest.Author}"
         );
 
         configMenu.AddTextOption(
