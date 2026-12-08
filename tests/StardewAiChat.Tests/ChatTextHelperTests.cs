@@ -17,6 +17,18 @@ public class ChatTextHelperTests
         Assert.Equal(expected, result);
     }
 
+    [Theory]
+    [InlineData("next", true)]
+    [InlineData("NEXT", true)]
+    [InlineData("todo", true)]
+    [InlineData("next day", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void IsNextCommand_DetectsCommand(string? input, bool expected)
+    {
+        Assert.Equal(expected, ChatTextHelper.IsNextCommand(input));
+    }
+
     [Fact]
     public void WrapText_SplitsLongTextIntoLinesWithinLimit()
     {

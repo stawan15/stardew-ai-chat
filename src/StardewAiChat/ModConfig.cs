@@ -1,3 +1,5 @@
+using StardewAiChat.Core;
+
 namespace StardewAiChat;
 
 /// <summary>
@@ -5,6 +7,9 @@ namespace StardewAiChat;
 /// </summary>
 public sealed class ModConfig
 {
+    /// <summary>Provider used to pre-fill the base URL, default model, and key format checks.</summary>
+    public AiProvider Provider { get; set; } = AiProvider.OpenAI;
+
     /// <summary>Base URL for an OpenAI-compatible or OpenCode API endpoint.</summary>
     public string ApiBaseUrl { get; set; } = "https://api.openai.com/v1";
 
@@ -39,6 +44,7 @@ public sealed class ModConfig
     public void ResetToDefaults()
     {
         var defaults = new ModConfig();
+        Provider = defaults.Provider;
         ApiBaseUrl = defaults.ApiBaseUrl;
         ApiKey = defaults.ApiKey;
         Model = defaults.Model;

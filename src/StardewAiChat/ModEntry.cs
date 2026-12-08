@@ -1,4 +1,5 @@
 using HarmonyLib;
+using StardewAiChat.Core;
 using StardewAiChat.Integrations;
 using StardewAiChat.Services;
 using StardewModdingAPI;
@@ -19,9 +20,10 @@ public sealed class ModEntry : Mod
     public override void Entry(IModHelper helper)
     {
         _config = helper.ReadConfig<ModConfig>();
+        NormalizeProviderConfig();
         _aiClient = new AiClientService(_config, Monitor, helper.Translation);
         _gameContext = new GameContextService();
-        _chatService = new ChatService(_config, _aiClient, _gameContext, helper.Translation, ModManifest);
+        _chatService = new ChatService(_config, _aiClient, _gameContext, helper.Translation, ModManifest, Monitor);
 
         Monitor.Log($"{ModManifest.Name} v{ModManifest.Version} by {ModManifest.Author} initialized.", LogLevel.Info);
 
@@ -30,6 +32,25 @@ public sealed class ModEntry : Mod
 
         helper.Events.GameLoop.GameLaunched += OnGameLaunched;
         helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
+    }
+
+    /// <summary>
+    /// Fixes a config where the provider was changed without its endpoint, then saves it
+    /// so the next launch uses the corrected values too.
+    /// </summary>
+    private void NormalizeProviderConfig()
+    {
+        var baseUrl = _config.ApiBaseUrl;
+        var model = _config.Model;
+        ProviderCatalog.Normalize(_config.Provider, ref baseUrl, ref model);
+
+        if (baseUrl == _config.ApiBaseUrl && model == _config.Model)
+            return;
+
+        Monitor.Log($"Provider is {_config.Provider}, so the base URL was corrected from '{_config.ApiBaseUrl}' to '{baseUrl}'.", LogLevel.Warn);
+        _config.ApiBaseUrl = baseUrl;
+        _config.Model = model;
+        Helper.WriteConfig(_config);
     }
 
     private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
@@ -47,6 +68,15 @@ public sealed class ModEntry : Mod
         configMenu.AddSectionTitle(
             mod: ModManifest,
             text: () => $"{ModManifest.Name} v{ModManifest.Version} by {ModManifest.Author}"
+        );
+
+        configMenu.AddTextOption(
+            mod: ModManifest,
+            name: () => Helper.Translation.Get("gmcm.provider.name"),
+            tooltip: () => Helper.Translation.Get("gmcm.provider.tooltip"),
+            getValue: () => _config.Provider.ToString(),
+            setValue: SetProvider,
+            allowedValues: ProviderCatalog.Names
         );
 
         configMenu.AddTextOption(
@@ -128,6 +158,20 @@ public sealed class ModEntry : Mod
             min: 0,
             max: 3600
         );
+    }
+
+    /// <summary>
+    /// Selects a provider and fills in its endpoint and default model so the user
+    /// only has to enter the key.
+    /// </summary>
+    private void SetProvider(string name)
+    {
+        var provider = ProviderCatalog.Parse(name);
+        var (baseUrl, model) = ProviderCatalog.Apply(provider, _config.ApiBaseUrl, _config.Model);
+
+        _config.Provider = provider;
+        _config.ApiBaseUrl = baseUrl;
+        _config.Model = model;
     }
 
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)

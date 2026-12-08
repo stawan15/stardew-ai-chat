@@ -37,8 +37,21 @@ public static class ChatTextHelper
     }
 
     /// <summary>
-    /// Returns true if the extracted question asks for mod info / developer credits.
+    /// Returns true if the extracted question asks for a suggestion on what to do next.
     /// </summary>
+    public static bool IsNextCommand(string? question)
+    {
+        if (string.IsNullOrWhiteSpace(question))
+            return false;
+
+        var trimmed = question.Trim();
+        return trimmed.Equals("next", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("todo", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Question sent to the model for the <c>next</c> command.</summary>
+    public const string NextCommandQuestion =
+        "Based on my current game state, what should I do next today? Prioritize active quests, then the most useful farm work.";
     public static bool IsAboutCommand(string? question)
     {
         if (string.IsNullOrWhiteSpace(question))

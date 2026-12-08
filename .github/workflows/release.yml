@@ -1,0 +1,73 @@
+name: Release
+
+# The mod itself cannot be compiled on GitHub-hosted runners: Stardew Valley's
+# assemblies are proprietary and are not on NuGet, so Pathoschild's mod build
+# package needs a real game install. Build the zip locally (see docs/RELEASING.md)
+# and attach it to the release this workflow creates.
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+
+      - name: Restore dependencies
+        run: dotnet restore tests/StardewAiChat.Tests/StardewAiChat.Tests.csproj
+
+      - name: Build Core & Tests
+        run: dotnet build tests/StardewAiChat.Tests/StardewAiChat.Tests.csproj --no-restore --configuration Release
+
+      - name: Run Unit Tests
+        run: dotnet test tests/StardewAiChat.Tests/StardewAiChat.Tests.csproj --no-build --configuration Release
+
+  version-check:
+    name: Check tag matches manifest
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compare tag with manifest.json
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          manifest=$(python3 -c "import json;print(json.load(open('src/StardewAiChat/manifest.json'))['Version'])")
+          echo "tag: $tag, manifest: $manifest"
+          if [ "$tag" != "$manifest" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match manifest version $manifest"
+            exit 1
+          fi
+
+  release:
+    name: Create GitHub release
+    needs: [ test, version-check ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Stardew AI Chat $GITHUB_REF_NAME" \
+            --generate-notes

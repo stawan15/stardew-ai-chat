@@ -20,6 +20,7 @@ public sealed class ChatService
     private readonly GameContextService _gameContext;
     private readonly ITranslationHelper _translation;
     private readonly IManifest _manifest;
+    private readonly IMonitor _monitor;
     private readonly ConcurrentQueue<string> _pendingMessages = new();
 
     private DateTime _lastRequestUtc = DateTime.MinValue;
@@ -29,69 +30,89 @@ public sealed class ChatService
         AiClientService aiClient,
         GameContextService gameContext,
         ITranslationHelper translation,
-        IManifest manifest)
+        IManifest manifest,
+        IMonitor monitor)
     {
         _config = config;
         _aiClient = aiClient;
         _gameContext = gameContext;
         _translation = translation;
         _manifest = manifest;
+        _monitor = monitor;
         _instance = this;
     }
 
     public void RegisterHarmonyPatches(Harmony harmony)
     {
-        var target = AccessTools.Method(typeof(ChatBox), nameof(ChatBox.textBoxEnter));
+        // Stardew 1.6 has two ChatBox.textBoxEnter overloads, so the parameter types
+        // must be given explicitly or Harmony throws AmbiguousMatchException.
+        var target = AccessTools.Method(typeof(ChatBox), nameof(ChatBox.textBoxEnter), new[] { typeof(string) });
+        if (target is null)
+        {
+            _monitor.Log("Could not find ChatBox.textBoxEnter(string); AI chat is disabled.", LogLevel.Error);
+            return;
+        }
+
         var prefix = AccessTools.Method(typeof(ChatService), nameof(OnTextBoxEnterPrefix));
         harmony.Patch(target, prefix: new HarmonyMethod(prefix));
     }
 
-    private static void OnTextBoxEnterPrefix(TextBox sender)
+    /// <summary>
+    /// Returns false to swallow the message so trigger commands stay out of the normal chat log.
+    /// </summary>
+    private static bool OnTextBoxEnterPrefix(string __0)
     {
-        _instance?.HandleSubmittedText(sender.Text);
+        return _instance?.HandleSubmittedText(__0) != true;
     }
 
-    private void HandleSubmittedText(string? rawText)
+    /// <summary>Handles a submitted chat line; returns true when the mod consumed it.</summary>
+    private bool HandleSubmittedText(string? rawText)
     {
         var question = ChatTextHelper.ExtractQuestion(rawText, _config.TriggerPrefix);
         if (question is null)
-            return;
+            return false;
 
         if (ChatTextHelper.IsClearCommand(question))
         {
             _aiClient.ClearMemory();
             _pendingMessages.Enqueue(_translation.Get("chat.cleared"));
-            return;
+            return true;
         }
 
         if (ChatTextHelper.IsAboutCommand(question))
         {
             _pendingMessages.Enqueue($"[AI] {_manifest.Name} v{_manifest.Version} by {_manifest.Author}");
-            return;
+            return true;
         }
 
         var now = DateTime.UtcNow;
         if ((now - _lastRequestUtc).TotalSeconds < _config.CooldownSeconds)
         {
             _pendingMessages.Enqueue(_translation.Get("chat.cooldown"));
-            return;
+            return true;
         }
 
         _lastRequestUtc = now;
         _pendingMessages.Enqueue(_translation.Get("chat.thinking"));
 
-        var contextSummary = _config.IncludeGameContext
+        // "next"/"todo" expands the short command into an actionable question.
+        var isNext = ChatTextHelper.IsNextCommand(question);
+        var effectiveQuestion = isNext ? ChatTextHelper.NextCommandQuestion : question;
+
+        var contextSummary = _config.IncludeGameContext || isNext
             ? _gameContext.GetCurrentContextSummary()
             : null;
 
         _ = Task.Run(async () =>
         {
-            var answer = await _aiClient.AskAsync(question, contextSummary);
+            var answer = await _aiClient.AskAsync(effectiveQuestion, contextSummary);
             foreach (var line in ChatTextHelper.WrapText(answer, _config.MaxLineLength))
             {
                 _pendingMessages.Enqueue($"[AI] {line}");
             }
         });
+
+        return true;
     }
 
     /// <summary>

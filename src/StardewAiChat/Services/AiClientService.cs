@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -23,6 +24,9 @@ public sealed class AiClientService
     private readonly ConversationHistory _history;
     private readonly ResponseCache _cache;
 
+    /// <summary>Stable session id used by OpenCode Go for routing and prompt caching.</summary>
+    private readonly string _sessionId = $"ses_{Guid.NewGuid():N}";
+
     public AiClientService(ModConfig config, IMonitor monitor, ITranslationHelper translation)
     {
         _config = config;
@@ -40,15 +44,27 @@ public sealed class AiClientService
 
     public async Task<string> AskAsync(string userQuestion, string? gameContext)
     {
-        if (string.IsNullOrWhiteSpace(_config.ApiKey))
+        var keyCheck = ApiKeyValidator.Validate(_config.Provider, _config.ApiKey);
+        if (keyCheck.Issue == ApiKeyIssue.Missing)
             return _translation.Get("chat.missing-api-key");
+
+        if (keyCheck.Issue == ApiKeyIssue.InvalidFormat)
+        {
+            _monitor.Log($"API key looks wrong for {_config.Provider}: {keyCheck.Detail}", LogLevel.Warn);
+            return _translation.Get("chat.invalid-api-key", new { detail = keyCheck.Detail ?? "" });
+        }
+
+        if (!ApiEndpoint.TryBuild(_config.ApiBaseUrl, out var endpoint))
+        {
+            _monitor.Log($"Invalid API base URL: '{_config.ApiBaseUrl}'", LogLevel.Warn);
+            return _translation.Get("chat.invalid-base-url", new { url = _config.ApiBaseUrl });
+        }
 
         var cacheKey = ResponseCache.BuildKey(userQuestion, gameContext);
         if (_config.CacheTtlSeconds > 0 && _cache.TryGet(cacheKey, out var cachedAnswer))
             return cachedAnswer;
 
         var messages = BuildMessagesPayload(userQuestion, gameContext);
-        var endpoint = $"{_config.ApiBaseUrl.TrimEnd('/')}/chat/completions";
 
         var payload = new
         {
@@ -60,6 +76,7 @@ public sealed class AiClientService
 
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _config.ApiKey);
+        ApplyProviderHeaders(request);
         request.Content = new StringContent(
             JsonSerializer.Serialize(payload),
             Encoding.UTF8,
@@ -73,7 +90,11 @@ public sealed class AiClientService
 
             if (!response.IsSuccessStatusCode)
             {
-                _monitor.Log($"AI API error ({(int)response.StatusCode}): {body}", LogLevel.Warn);
+                _monitor.Log($"AI API error ({(int)response.StatusCode}) from {endpoint}: {body}", LogLevel.Warn);
+
+                if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                    return _translation.Get("chat.rejected-api-key", new { provider = _config.Provider });
+
                 return $"AI request failed ({(int)response.StatusCode}).";
             }
 
@@ -102,6 +123,21 @@ public sealed class AiClientService
             _monitor.Log($"AI request exception: {ex.Message}", LogLevel.Error);
             return _translation.Get("chat.error");
         }
+    }
+
+    /// <summary>
+    /// OpenCode expects a client-specific user agent, and OpenCode Go also needs a
+    /// stable session id so requests can be routed and prompt-cached.
+    /// </summary>
+    private void ApplyProviderHeaders(HttpRequestMessage request)
+    {
+        var info = ProviderCatalog.Get(_config.Provider);
+
+        if (info.IsOpenCode)
+            request.Headers.TryAddWithoutValidation("User-Agent", "stardew-ai-chat/0.1.0");
+
+        if (info.RequiresSessionId)
+            request.Headers.TryAddWithoutValidation("x-opencode-session", _sessionId);
     }
 
     private object[] BuildMessagesPayload(string userQuestion, string? gameContext)

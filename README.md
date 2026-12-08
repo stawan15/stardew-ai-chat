@@ -98,6 +98,7 @@ Copy [`src/StardewAiChat/config.example.json`](src/StardewAiChat/config.example.
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
+| `Provider` | `string` | `OpenAI` | `OpenAI`, `OpenRouter`, `Ollama`, `Gemini`, `OpenCode`, `OpenCodeGo`, or `Custom`. Selecting one in GMCM fills in its base URL and default model. |
 | `ApiBaseUrl` | `string` | `https://api.openai.com/v1` | Base URL for any OpenAI-compatible `/chat/completions` endpoint. |
 | `ApiKey` | `string` | `""` | Bearer API key for your provider (never commit this file). |
 | `Model` | `string` | `gpt-4o-mini` | Model ID to request from the API. |
@@ -114,6 +115,7 @@ Copy [`src/StardewAiChat/config.example.json`](src/StardewAiChat/config.example.
 
 ```json
 {
+  "Provider": "OpenAI",
   "ApiBaseUrl": "https://api.openai.com/v1",
   "ApiKey": "sk-...",
   "Model": "gpt-4o-mini"
@@ -126,6 +128,7 @@ Copy [`src/StardewAiChat/config.example.json`](src/StardewAiChat/config.example.
 
 ```json
 {
+  "Provider": "OpenRouter",
   "ApiBaseUrl": "https://openrouter.ai/api/v1",
   "ApiKey": "sk-or-...",
   "Model": "google/gemini-2.0-flash-001"
@@ -140,6 +143,7 @@ Copy [`src/StardewAiChat/config.example.json`](src/StardewAiChat/config.example.
 2. Set `config.json`:
 ```json
 {
+  "Provider": "Ollama",
   "ApiBaseUrl": "http://localhost:11434/v1",
   "ApiKey": "ollama",
   "Model": "llama3.1"
@@ -148,11 +152,41 @@ Copy [`src/StardewAiChat/config.example.json`](src/StardewAiChat/config.example.
 </details>
 
 <details>
-<summary><strong>OpenCode / Custom OpenAI-Compatible Endpoint</strong></summary>
+<summary><strong>OpenCode Zen (pay-as-you-go)</strong></summary>
 
 ```json
 {
-  "ApiBaseUrl": "https://your-opencode-or-proxy-endpoint/v1",
+  "Provider": "OpenCode",
+  "ApiBaseUrl": "https://opencode.ai/inference/openai/v1",
+  "ApiKey": "oc_sk_1a2b3c4d5e6f_...",
+  "Model": "deepseek-v4.1-flash"
+}
+```
+</details>
+
+<details>
+<summary><strong>OpenCode Go (flat-rate subscription)</strong></summary>
+
+Same key, different base URL. Go also needs a stable session header, which the mod sends
+automatically (`x-opencode-session`), plus its own user agent as OpenCode requires.
+
+```json
+{
+  "Provider": "OpenCodeGo",
+  "ApiBaseUrl": "https://opencode.ai/inference/go/openai/v1",
+  "ApiKey": "oc_sk_1a2b3c4d5e6f_...",
+  "Model": "deepseek-v4.1-flash"
+}
+```
+</details>
+
+<details>
+<summary><strong>Custom OpenAI-Compatible Endpoint</strong></summary>
+
+```json
+{
+  "Provider": "Custom",
+  "ApiBaseUrl": "https://your-proxy-endpoint/v1",
   "ApiKey": "your-api-key",
   "Model": "your-model-name"
 }
@@ -169,7 +203,14 @@ Copy [`src/StardewAiChat/config.example.json`](src/StardewAiChat/config.example.
    - `!ai what gifts does Abigail love?`
    - `!ai what fish can I catch here today?`
    - `!ai how do I unlock the Greenhouse?`
+   - `!ai next` — reads your save (quests, money, stamina, skills, friendships, inventory) and suggests what to do today
 4. You will see `[AI] Thinking...` followed by a concise response wrapped to fit the chat window.
+
+### Live Game Context
+
+With `IncludeGameContext` on, every prompt carries the current date, weather, time, location, money,
+stamina, mine depth, skills, up to 5 active quests, your 3 closest friendships, and 8 held items.
+`!ai next` always sends this context, even when the option is off.
 
 ---
 
@@ -183,7 +224,8 @@ stardew-ai-chat/
 │   └── PULL_REQUEST_TEMPLATE.md
 ├── docs/
 │   ├── ARCHITECTURE.md         # Threading & cross-platform design notes
-│   └── MACOS_SETUP.md          # macOS build & test checklist
+│   ├── MACOS_SETUP.md          # macOS build & test checklist
+│   └── RELEASING.md            # How to build and publish a release
 ├── src/
 │   ├── StardewAiChat/          # SMAPI mod project (Harmony + Game API)
 │   │   ├── Integrations/       # Generic Mod Config Menu (GMCM) interface
