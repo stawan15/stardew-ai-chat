@@ -80,7 +80,10 @@ public sealed class AiClientService
         {
             model = _config.Model,
             messages,
-            max_tokens = 250,
+
+            // Reasoning models spend tokens on hidden reasoning before any visible
+            // reply, so a small budget yields an empty answer.
+            max_tokens = 1200,
             temperature = 0.4
         };
 
@@ -108,19 +111,17 @@ public sealed class AiClientService
                 return _translation.Get("chat.request-failed", new { code = (int)response.StatusCode });
             }
 
-            using var doc = JsonDocument.Parse(body);
-            if (!doc.RootElement.TryGetProperty("choices", out var choices) || choices.GetArrayLength() == 0)
+            var parsed = AiResponseParser.Parse(body);
+            if (parsed.Issue == AiResponseIssue.Truncated)
+            {
+                _monitor.Log($"AI reply was cut off before any text (model {_config.Model} likely a reasoning model with a too-small token budget).", LogLevel.Warn);
+                return _translation.Get("chat.token-limit");
+            }
+
+            if (parsed.Issue != AiResponseIssue.None)
                 return _translation.Get("chat.empty-response");
 
-            var content = choices[0]
-                .GetProperty("message")
-                .GetProperty("content")
-                .GetString();
-
-            if (string.IsNullOrWhiteSpace(content))
-                return _translation.Get("chat.empty-response");
-
-            var answer = content.Trim();
+            var answer = parsed.Content!;
             _history.AddTurn(userQuestion, answer, _config.MaxHistoryTurns);
 
             // Don't reuse a state-specific answer once the state has moved on.

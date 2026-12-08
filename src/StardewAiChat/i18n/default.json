@@ -9,6 +9,7 @@
   "chat.error": "Error contacting AI service.",
   "chat.request-failed": "AI request failed ({{code}}).",
   "chat.empty-response": "No response from AI.",
+  "chat.token-limit": "The model ran out of tokens before replying. Try a non-reasoning model or a larger budget.",
   "chat.next-question": "Based on my current game state, what should I do next today? Prioritize active quests, then the most useful farm work.",
   "gmcm.provider.name": "Provider",
   "gmcm.provider.tooltip": "Selecting a provider fills in its API base URL and default model; use Custom endpoint to keep your own values.",
