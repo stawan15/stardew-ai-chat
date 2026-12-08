@@ -20,7 +20,11 @@ public sealed class ModEntry : Mod
     public override void Entry(IModHelper helper)
     {
         _config = helper.ReadConfig<ModConfig>();
-        NormalizeProviderConfig();
+
+        // Persist the repair so the corrected endpoint survives the next launch too.
+        if (NormalizeProviderConfig())
+            helper.WriteConfig(_config);
+
         _aiClient = new AiClientService(_config, Monitor, helper.Translation);
         _gameContext = new GameContextService();
         _chatService = new ChatService(_config, _aiClient, _gameContext, helper.Translation, ModManifest, Monitor);
@@ -35,22 +39,22 @@ public sealed class ModEntry : Mod
     }
 
     /// <summary>
-    /// Fixes a config where the provider was changed without its endpoint, then saves it
-    /// so the next launch uses the corrected values too.
+    /// Fixes a config where the provider was changed without its endpoint.
     /// </summary>
-    private void NormalizeProviderConfig()
+    /// <returns>Whether any value was corrected.</returns>
+    private bool NormalizeProviderConfig()
     {
         var baseUrl = _config.ApiBaseUrl;
         var model = _config.Model;
         ProviderCatalog.Normalize(_config.Provider, ref baseUrl, ref model);
 
         if (baseUrl == _config.ApiBaseUrl && model == _config.Model)
-            return;
+            return false;
 
         Monitor.Log($"Provider is {_config.Provider}, so the base URL was corrected from '{_config.ApiBaseUrl}' to '{baseUrl}'.", LogLevel.Warn);
         _config.ApiBaseUrl = baseUrl;
         _config.Model = model;
-        Helper.WriteConfig(_config);
+        return true;
     }
 
     private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
@@ -62,7 +66,13 @@ public sealed class ModEntry : Mod
         configMenu.Register(
             mod: ModManifest,
             reset: () => _config.ResetToDefaults(),
-            save: () => Helper.WriteConfig(_config)
+            // GMCM writes back the value each field cached when the menu opened, which can
+            // resurrect the old base URL after the provider field already replaced it.
+            save: () =>
+            {
+                NormalizeProviderConfig();
+                Helper.WriteConfig(_config);
+            }
         );
 
         configMenu.AddSectionTitle(

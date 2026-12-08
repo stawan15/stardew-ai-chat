@@ -58,6 +58,7 @@ public class ProviderCatalogTests
     [Fact]
     public void Normalize_ReplacesBaseUrlLeftFromAnotherProvider()
     {
+        // Reproduces the GMCM save that resurrected the OpenAI endpoint for OpenCodeGo.
         var baseUrl = "https://api.openai.com/v1";
         var model = "gpt-4o-mini";
 
@@ -65,6 +66,30 @@ public class ProviderCatalogTests
 
         Assert.Equal("https://opencode.ai/inference/go/openai/v1", baseUrl);
         Assert.Equal("deepseek-v4.1-flash", model);
+    }
+
+    [Fact]
+    public void Normalize_ReplacesZenUrlWhenSwitchingToGo()
+    {
+        // Both live on opencode.ai, so only a full-URL comparison catches this.
+        var baseUrl = "https://opencode.ai/inference/openai/v1";
+        var model = "deepseek-v4.1-flash";
+
+        ProviderCatalog.Normalize(AiProvider.OpenCodeGo, ref baseUrl, ref model);
+
+        Assert.Equal("https://opencode.ai/inference/go/openai/v1", baseUrl);
+    }
+
+    [Fact]
+    public void Normalize_KeepsUserProxyUrl()
+    {
+        var baseUrl = "https://my-proxy.example.com/v1";
+        var model = "my-model";
+
+        ProviderCatalog.Normalize(AiProvider.OpenCodeGo, ref baseUrl, ref model);
+
+        Assert.Equal("https://my-proxy.example.com/v1", baseUrl);
+        Assert.Equal("my-model", model);
     }
 
     [Fact]

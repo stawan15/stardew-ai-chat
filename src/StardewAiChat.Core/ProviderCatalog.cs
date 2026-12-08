@@ -83,8 +83,9 @@ public static class ProviderCatalog
     }
 
     /// <summary>
-    /// Repairs a config saved before a provider was selected, where the base URL still
-    /// points at a different provider. The user's own Custom endpoint is never touched.
+    /// Repairs a base URL that still points at a different known provider, e.g. after the
+    /// provider was changed but the endpoint field kept its old value. A URL that isn't in
+    /// the catalog (the user's own proxy) is left untouched, and so is Custom.
     /// </summary>
     public static void Normalize(AiProvider provider, ref string baseUrl, ref string model)
     {
@@ -92,11 +93,19 @@ public static class ProviderCatalog
         if (info.IsCustom)
             return;
 
-        if (Uri.TryCreate((baseUrl ?? "").Trim(), UriKind.Absolute, out var current)
-            && Uri.TryCreate(info.BaseUrl, UriKind.Absolute, out var expected)
-            && current.Authority != expected.Authority)
+        var current = (baseUrl ?? "").Trim().TrimEnd('/');
+        var expected = info.BaseUrl!.TrimEnd('/');
+
+        // Empty, or a URL belonging to a different catalog provider, gets replaced.
+        if (current.Length > 0 && IsKnownUrl(current) && !IsSameUrl(current, expected))
         {
-            // The whole provider block is inconsistent, so reset both fields together.
+            baseUrl = info.BaseUrl!;
+            model = info.DefaultModel!;
+            return;
+        }
+
+        if (current.Length == 0)
+        {
             baseUrl = info.BaseUrl!;
             model = info.DefaultModel!;
             return;
@@ -104,5 +113,17 @@ public static class ProviderCatalog
 
         if (string.IsNullOrWhiteSpace(model))
             model = info.DefaultModel!;
+    }
+
+    /// <summary>Zen and Go share the opencode.ai host, so compare whole URLs rather than hosts.</summary>
+    private static bool IsSameUrl(string left, string right)
+    {
+        return string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsKnownUrl(string url)
+    {
+        return All.Any(entry => entry.BaseUrl is not null
+            && IsSameUrl(url, entry.BaseUrl.TrimEnd('/')));
     }
 }
