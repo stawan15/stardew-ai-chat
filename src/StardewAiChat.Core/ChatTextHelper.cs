@@ -49,9 +49,6 @@ public static class ChatTextHelper
             || trimmed.Equals("todo", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Question sent to the model for the <c>next</c> command.</summary>
-    public const string NextCommandQuestion =
-        "Based on my current game state, what should I do next today? Prioritize active quests, then the most useful farm work.";
     public static bool IsAboutCommand(string? question)
     {
         if (string.IsNullOrWhiteSpace(question))

@@ -35,6 +35,18 @@ public sealed class GameContextService
         return summary.ToString();
     }
 
+    /// <summary>
+    /// Slow-changing context used for cache keys. Deliberately leaves out the clock,
+    /// money, stamina, quests, and inventory so repeating a question can hit the cache.
+    /// </summary>
+    public string? GetCacheSignature()
+    {
+        if (!Context.IsWorldReady)
+            return null;
+
+        return $"Year {Game1.year}, {Game1.currentSeason} {Game1.dayOfMonth}, {GetWeather()}, {Game1.currentLocation?.Name ?? "Unknown"}";
+    }
+
     private static string GetWeather()
     {
         if (Game1.isRaining)

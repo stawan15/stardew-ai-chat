@@ -5,7 +5,6 @@
   "Model": "gpt-4o-mini",
   "TriggerPrefix": "!ai",
   "IncludeGameContext": true,
-  "BroadcastInMultiplayer": false,
   "CooldownSeconds": 3,
   "MaxLineLength": 60,
   "MaxHistoryTurns": 5,

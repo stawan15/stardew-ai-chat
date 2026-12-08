@@ -42,7 +42,13 @@ public sealed class AiClientService
         _cache.Clear();
     }
 
-    public async Task<string> AskAsync(string userQuestion, string? gameContext)
+    /// <param name="gameContext">Full live state sent to the model.</param>
+    /// <param name="cacheSignature">
+    /// Slow-changing slice of the state used for the cache key, so volatile details
+    /// like the clock or money don't invalidate every repeat question. Pass null to
+    /// skip caching (e.g. answers that depend on the current quest and stamina).
+    /// </param>
+    public async Task<string> AskAsync(string userQuestion, string? gameContext, string? cacheSignature)
     {
         var keyCheck = ApiKeyValidator.Validate(_config.Provider, _config.ApiKey);
         if (keyCheck.Issue == ApiKeyIssue.Missing)
@@ -60,9 +66,13 @@ public sealed class AiClientService
             return _translation.Get("chat.invalid-base-url", new { url = _config.ApiBaseUrl });
         }
 
-        var cacheKey = ResponseCache.BuildKey(userQuestion, gameContext);
-        if (_config.CacheTtlSeconds > 0 && _cache.TryGet(cacheKey, out var cachedAnswer))
-            return cachedAnswer;
+        // A null signature means the answer depends on volatile state, so don't cache it.
+        if (_config.CacheTtlSeconds > 0 && cacheSignature is not null)
+        {
+            var cacheKey = ResponseCache.BuildKey(userQuestion, cacheSignature);
+            if (_cache.TryGet(cacheKey, out var cachedAnswer))
+                return cachedAnswer;
+        }
 
         var messages = BuildMessagesPayload(userQuestion, gameContext);
 
@@ -95,12 +105,12 @@ public sealed class AiClientService
                 if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                     return _translation.Get("chat.rejected-api-key", new { provider = _config.Provider });
 
-                return $"AI request failed ({(int)response.StatusCode}).";
+                return _translation.Get("chat.request-failed", new { code = (int)response.StatusCode });
             }
 
             using var doc = JsonDocument.Parse(body);
             if (!doc.RootElement.TryGetProperty("choices", out var choices) || choices.GetArrayLength() == 0)
-                return "No response from AI.";
+                return _translation.Get("chat.empty-response");
 
             var content = choices[0]
                 .GetProperty("message")
@@ -108,13 +118,17 @@ public sealed class AiClientService
                 .GetString();
 
             if (string.IsNullOrWhiteSpace(content))
-                return "No response from AI.";
+                return _translation.Get("chat.empty-response");
 
             var answer = content.Trim();
             _history.AddTurn(userQuestion, answer, _config.MaxHistoryTurns);
 
-            if (_config.CacheTtlSeconds > 0)
+            // Don't reuse a state-specific answer once the state has moved on.
+            if (_config.CacheTtlSeconds > 0 && cacheSignature is not null)
+            {
+                var cacheKey = ResponseCache.BuildKey(userQuestion, cacheSignature);
                 _cache.Set(cacheKey, answer, TimeSpan.FromSeconds(_config.CacheTtlSeconds));
+            }
 
             return answer;
         }

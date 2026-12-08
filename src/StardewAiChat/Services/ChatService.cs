@@ -97,15 +97,21 @@ public sealed class ChatService
 
         // "next"/"todo" expands the short command into an actionable question.
         var isNext = ChatTextHelper.IsNextCommand(question);
-        var effectiveQuestion = isNext ? ChatTextHelper.NextCommandQuestion : question;
+        var effectiveQuestion = isNext
+            ? _translation.Get("chat.next-question")
+            : question;
 
         var contextSummary = _config.IncludeGameContext || isNext
             ? _gameContext.GetCurrentContextSummary()
             : null;
 
+        // Only stable details go into the cache key, otherwise every message misses.
+        // A "what should I do next" answer depends on volatile state, so never cache it.
+        var cacheSignature = isNext ? null : _gameContext.GetCacheSignature();
+
         _ = Task.Run(async () =>
         {
-            var answer = await _aiClient.AskAsync(effectiveQuestion, contextSummary);
+            var answer = await _aiClient.AskAsync(effectiveQuestion, contextSummary, cacheSignature);
             foreach (var line in ChatTextHelper.WrapText(answer, _config.MaxLineLength))
             {
                 _pendingMessages.Enqueue($"[AI] {line}");

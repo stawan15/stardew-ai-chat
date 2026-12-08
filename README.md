@@ -103,8 +103,7 @@ Copy [`src/StardewAiChat/config.example.json`](src/StardewAiChat/config.example.
 | `ApiKey` | `string` | `""` | Bearer API key for your provider (never commit this file). |
 | `Model` | `string` | `gpt-4o-mini` | Model ID to request from the API. |
 | `TriggerPrefix` | `string` | `!ai` | Chat prefix that triggers the AI assistant (case-insensitive). |
-| `IncludeGameContext` | `bool` | `true` | Attach current year, season, day, weather, and location to the prompt. |
-| `BroadcastInMultiplayer` | `bool` | `false` | Reserved for multiplayer chat broadcasting (currently outputs locally). |
+| `IncludeGameContext` | `bool` | `true` | Attach live state (date, weather, time, money, stamina, skills, quests, friendships, inventory) to the prompt. |
 | `CooldownSeconds` | `int` | `3` | Minimum seconds between requests to prevent accidental spam. |
 | `MaxLineLength` | `int` | `60` | Maximum characters per wrapped line in the chat box. |
 
