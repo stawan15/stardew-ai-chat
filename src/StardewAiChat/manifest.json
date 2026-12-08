@@ -1,10 +1,10 @@
 {
   "Name": "Stardew AI Chat",
   "Author": "stawan15",
-  "Version": "0.1.1",
+  "Version": "0.1.2",
   "Description": "Cross-platform AI assistant in the Stardew Valley in-game chat box powered by OpenCode / OpenAI-compatible APIs.",
   "UniqueID": "stawan15.StardewAiChat",
   "EntryDll": "StardewAiChat.dll",
   "MinimumApiVersion": "4.0.0",
-  "UpdateKeys": []
+  "UpdateKeys": [ "GitHub:stawan15/stardew-ai-chat" ]
 }

@@ -149,7 +149,7 @@ public sealed class AiClientService
         var info = ProviderCatalog.Get(_config.Provider);
 
         if (info.IsOpenCode)
-            request.Headers.TryAddWithoutValidation("User-Agent", "stardew-ai-chat/0.1.1");
+            request.Headers.TryAddWithoutValidation("User-Agent", "stardew-ai-chat/0.1.2");
 
         if (info.RequiresSessionId)
             request.Headers.TryAddWithoutValidation("x-opencode-session", _sessionId);
