@@ -1,0 +1,21 @@
+image: mcr.microsoft.com/dotnet/sdk:10.0
+
+stages:
+  - test
+
+test:
+  stage: test
+  script:
+    - dotnet restore tests/StardewAiChat.Tests/StardewAiChat.Tests.csproj
+    - dotnet build tests/StardewAiChat.Tests/StardewAiChat.Tests.csproj --no-restore --configuration Release
+    - dotnet test tests/StardewAiChat.Tests/StardewAiChat.Tests.csproj --no-build --configuration Release --verbosity normal
+
+version-check:
+  stage: test
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v/'
+  script:
+    - tag="${CI_COMMIT_TAG#v}"
+    - manifest=$(grep -o '"Version"[[:space:]]*:[[:space:]]*"[^"]*"' src/StardewAiChat/manifest.json | head -1 | cut -d'"' -f4)
+    - echo "tag=$tag manifest=$manifest"
+    - test "$tag" = "$manifest"
