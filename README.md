@@ -1,3 +1,5 @@
+> **Read-only mirror:** Development happens on [GitLab](https://gitlab.com/sutipojr/stardew-ai-chat). This GitHub repository is mirrored automatically; please open issues and merge requests on GitLab.
+
 # Stardew AI Chat
 
 [![CI](https://gitlab.com/sutipojr/stardew-ai-chat/badges/main/pipeline.svg)](https://gitlab.com/sutipojr/stardew-ai-chat/-/pipelines)
