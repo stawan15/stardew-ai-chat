@@ -1,6 +1,6 @@
 # Stardew AI Chat
 
-[![CI](https://github.com/stawan15/stardew-ai-chat/actions/workflows/ci.yml/badge.svg)](https://github.com/stawan15/stardew-ai-chat/actions/workflows/ci.yml)
+[![CI](https://gitlab.com/sutipojr/stardew-ai-chat/badges/main/pipeline.svg)](https://gitlab.com/sutipojr/stardew-ai-chat/-/pipelines)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![SMAPI](https://img.shields.io/badge/SMAPI-4.0%2B-blue)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-lightgrey)
@@ -73,7 +73,7 @@ sequenceDiagram
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/stawan15/stardew-ai-chat.git
+git clone https://gitlab.com/sutipojr/stardew-ai-chat.git
 cd stardew-ai-chat
 ```
 
